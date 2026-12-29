@@ -1,7 +1,11 @@
 # freedv-embedded
 
 A headless FreeDV modem for a Raspberry Pi. It sits between a radio and a
-headset and adds RADE V1 to a radio that does not have it.
+headset and adds RADE V2, the FreeDV 3.0 mode, to a radio that does not have
+it.
+
+Version 0.2.0 and later speak RADE V2 only, like FreeDV 3.0. For RADE V1, use
+the [`v0.1.0`](../../tree/v0.1.0) tag, which matches FreeDV 2.4.
 
 <p align="center">
   <img src="docs/screen-hero.png" alt="Status screen while receiving and while transmitting" width="640">
@@ -65,8 +69,9 @@ headset and adds RADE V1 to a radio that does not have it.
 
 ## What it does
 
-- Encodes and decodes RADE V1 with the upstream FreeDV code, pulled in as a
-  git submodule.
+- Encodes and decodes RADE V2 with the upstream FreeDV 3.0 code, pulled in as
+  a git submodule.
+- Sends your callsign during every over, and shows the callsigns it receives.
 - Uses two sound cards: one for the radio, one for the headset.
 - PTT from a GPIO line or from the keyboard. PTT out through the radio's VOX
   or a GPIO line.
@@ -238,7 +243,7 @@ freedv-embedded/build/src/freedv-embedded -c ~/modem.toml
 A status line appears and updates when something changes:
 
 ```
-RX     RADEV1 sync=no  snr=  -- dB  af= -32 dBFS  mic= -45 dBFS  call=-
+RX     RADEV2 sync=no  snr=  -- dB  af= -32 dBFS  mic= -45 dBFS  call=-
 ```
 
 | Field | Meaning |
@@ -250,8 +255,9 @@ RX     RADEV1 sync=no  snr=  -- dB  af= -32 dBFS  mic= -45 dBFS  call=-
 | `mic` | Level of your microphone |
 | `call` | The last callsign received |
 
-Tune the radio to a frequency where FreeDV RADE is in use, in USB (LSB below
-10 MHz), with the radio's filter at its widest. With a RADE signal present,
+Tune the radio to a frequency where FreeDV RADE is in use, in USB on every
+band, with the radio's filter at its widest. RADE V2 is always on USB, also
+below 10 MHz, so FreeDV 3.0 moved its usual frequencies there down by 3 kHz. With a RADE signal present,
 `sync` turns to `yes` and you hear speech in the headset.
 
 If `af` stays very low with band noise present, raise the level: run
@@ -393,7 +399,7 @@ Receive ── PTT pressed ──> Transmit ── PTT released ──> Transmit
 
 - PTT pressed: PTT out is asserted, then the modem starts `tx_delay_ms` later.
 - PTT released: microphone audio stops. RADE then sends an end-of-over frame,
-  which carries the callsign. The radio has to stay keyed for it.
+  and the radio has to stay keyed for it.
 - When that frame has been handed to the sound card, the program waits
   `tx_tail_ms` and releases PTT out.
 
@@ -525,8 +531,9 @@ psk_reporter = false
 | `frequency` | `"rig"`: the frequency read over CAT, see [radio control](#radio-control-cat). Or a fixed frequency in Hz, such as `14236000`, for a radio without CAT. |
 | `psk_reporter` | Also send received callsigns to [PSK Reporter](https://pskreporter.info) |
 
-The callsign is `modem.callsign`, the one the modem sends at the end of each
-over. Reporting needs a callsign and a locator; the config check refuses
+The callsign is `modem.callsign`, the one the modem sends during each over.
+It can be up to 32 letters, digits and `/`, for prefixes and suffixes such as
+`ON/G4ABC/P`. A longer callsign takes longer to reach the other station. Reporting needs a callsign and a locator; the config check refuses
 `enabled = true` without them.
 
 What is reported, and when:
@@ -536,13 +543,14 @@ What is reported, and when:
 | Start | The station: callsign, locator, software name and version, receive only or not |
 | Frequency change | The new frequency, at most once a second |
 | Radio offline, with `frequency = "rig"` | No frequency, until the radio answers again |
-| PTT pressed and released | Transmitting, with the mode (`RADEV1`) |
+| PTT pressed and released | Transmitting, with the mode (`RADEV2`) |
 | Receiving a signal with sync | A receive report with the SNR, once a second |
-| Callsign decoded at the end of an over | That callsign and the SNR. With `psk_reporter = true` also to PSK Reporter, when the frequency is known. |
+| Callsign decoded | That callsign and the SNR. With `psk_reporter = true` also to PSK Reporter, when the frequency is known. |
 | Analog mode | The station is hidden from the list while in analog mode |
+| Sideband, with `frequency = "rig"` | USB or LSB as read from the radio, when it changes |
 
 The software is advertised as the name and version printed at start-up, for
-example `freedv-embedded 0.1.0`. A station without a PTT input
+example `freedv-embedded 0.2.0`. A station without a PTT input
 (`ptt.input.type = "none"`) is reported as receive only.
 
 The connection runs in the background over TLS, and reconnects by itself
@@ -652,6 +660,9 @@ Start-up errors and their causes:
 | Header, right | Last callsign heard | Your own callsign |
 | Body, top | SNR in large digits, with the mode and `SYNC` | Inverted `TX` band |
 | Body, bottom | AF level from the radio | Microphone level |
+
+A callsign longer than the 8 characters that fit in the header scrolls through
+it, one character at a time, with a pause at each end.
 
 The level bar covers -60 to 0 dBFS and has a mark at -10.
 
@@ -1047,32 +1058,32 @@ adding one class and one line in the factory:
 ## Where the FreeDV code comes from
 
 No FreeDV code is copied into this repository. Upstream is split like this
-(checked in November 2026):
+(checked in December 2026):
 
 | Repository | Content | How it gets here |
 |---|---|---|
-| [freedv/freedv-backend](https://github.com/freedv/freedv-backend) | Audio pipeline, resampling, TX/RX threads, callsign text. Its README says it is meant to be used as a submodule. | git submodule at `external/freedv-backend` |
-| [freedv/rade_c](https://github.com/freedv/rade_c) | RADE in C, no Python. V1 and V2 are both in it, selected by a flag in `rade_open()`. | fetched by freedv-backend at build time |
-| Opus (FARGAN vocoder, LPCNet features), RNNoise | Speech coding and noise suppression | fetched by rade_c and freedv-backend at build time |
+| [freedv/freedv-backend](https://github.com/freedv/freedv-backend) | Audio pipeline, resampling, TX/RX threads, the callsign text channel, the FreeDV Reporter and PSK Reporter clients | git submodule at `external/freedv-backend`, at its `v2.0.0` release, the one FreeDV 3.0 uses |
+| [freedv/rade_c](https://github.com/freedv/rade_c) | RADE in C, no Python, including the speech coding (FARGAN) | fetched by freedv-backend at build time, pinned to its `v2.0.0` release |
+| Opus, RNNoise | Neural network code for the speech coding, and noise suppression | fetched by rade_c and freedv-backend at build time |
 
 The same backend is used by the upstream headless programs in
 [freedv/freedv-integrations](https://github.com/freedv/freedv-integrations)
 (FlexRadio and KA9Q). `src/modem/Modem.cpp` follows what those do.
 
-To move to a newer upstream:
+To move to a newer upstream release, check out its tag in the submodule:
 
 ```bash
-git submodule update --remote external/freedv-backend
+git -C external/freedv-backend fetch --tags
 ```
 
-freedv-backend fetches rade_c from its `main` branch, not from a pinned commit.
-A clean build therefore always gets the newest RADE, even if the submodule
-commit did not change.
+```bash
+git -C external/freedv-backend checkout v2.0.0
+```
 
-RADE V2: `rade_c` has it behind `RADE_MODE_V2`. The mode name is mapped to
-flags in one function, `radeFlagsForMode()` in `src/modem/Modem.cpp`. V2 is
-not enabled there yet, because freedv-backend's pipeline is only used with V1
-upstream today.
+The RADE waveforms are stable: upstream releases a change to the waveform or
+the model as a new mode, not as an update. A new mode is added in one
+function, `radeFlagsForMode()` in `src/modem/Modem.cpp`, plus its name in the
+config file and the menu.
 
 ## Tests
 
@@ -1099,11 +1110,12 @@ None of the tests need sound cards, GPIO or a display.
 Confirmed on a Raspberry Pi 4 with an Icom IC-705 on USB, a USB headset, an
 SSD1306 display (single colour and two-colour) and a Rack UI module:
 
-- Receive and transmit in RADE V1
+- Receive and transmit in RADE V1 (version 0.1.0)
 - Analog mode and switching between the modes
 - PTT from the keyboard and from a button on a GPIO line
 - Radio control (CAT) with the IC-705: keying over CAT, the frequency in the
   System menu, and setting it up from the menu
+- FreeDV Reporter
 - The status screen, the volume screen, rotation and contrast
 - The settings menu, including saving during an over and refusing settings
   that cannot work
@@ -1120,7 +1132,9 @@ receiving and 30 % while transmitting.
 
 Not confirmed on hardware yet:
 
-- FreeDV Reporter and PSK Reporter
+- RADE V2 (version 0.2.0): receive, transmit, the callsign, CPU load
+- The sideband in FreeDV Reporter
+- PSK Reporter
 - Keying the radio with the RTS or DTR line, and radios other than the IC-705
 - PTT out on a GPIO line
 - The mode switch and a rotary encoder on GPIO lines
@@ -1132,10 +1146,9 @@ without hardware.
 
 Next:
 
-1. Try FreeDV Reporter on the air.
-2. The remaining GPIO functions.
-3. Legacy modes (700D, 700E, 1600).
-4. RADE V2, once the upstream backend supports it.
+1. Try RADE V2 on the air.
+2. A tuning indicator on the display: RADE V2 only corrects about ±31 Hz.
+3. The remaining GPIO functions.
 
 ## Acknowledgements
 

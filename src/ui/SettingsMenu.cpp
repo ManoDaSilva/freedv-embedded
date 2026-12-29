@@ -372,16 +372,21 @@ MenuItem SettingsMenu::build()
         MenuItem callsign;
         callsign.kind = MenuItem::Kind::Text;
         callsign.label = "Callsign";
-        callsign.maxLength = 8;
+        callsign.maxLength = kMaxCallsignLength;
         callsign.get = [&c] { return c.callsign; };
         callsign.set = [this, &c](const std::string& value) {
             if (value == c.callsign) return;
+            if (!value.empty() && !isCallsign(value))
+            {
+                menu_.showMessage("Callsign", "Letters, digits and \"/\" only.");
+                return;
+            }
             c.callsign = value;
             set("modem", "callsign", tomlString(value));
         };
         root.push_back(submenu("Modem", {
             std::move(callsign),
-            choice("Mode", "modem", "mode", c.mode, {"RADEV1"}),
+            choice("Mode", "modem", "mode", c.mode, {"RADEV2"}),
             toggle("Start analog", "modem", "start_mode", c.startAnalog),
         }));
         // start_mode is a word in the file, not a boolean.
@@ -721,6 +726,9 @@ bool SettingsMenu::save(std::string& error)
         error = e.what();
         return false;
     }
+
+    // A file that still says "RADEV1" is corrected with any save.
+    if (saved_.modeMigrated) pending_[{"modem", "mode"}] = tomlString("RADEV2");
 
     if (!changedDevicesOpen(error)) return false;
 

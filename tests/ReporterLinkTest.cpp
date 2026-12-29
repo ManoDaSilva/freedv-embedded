@@ -16,7 +16,7 @@ int main(int argc, char** argv)
         settings.callsign = "ZZ0ZZZ";
         settings.gridSquare = "JO20";
         settings.software = "freedv-embedded test";
-        settings.mode = "RADEV1";
+        settings.mode = "RADEV2";
         auto sink = fdve::createBackendSink(settings);
         std::printf("status: %s\n", sink->status().c_str());
     }

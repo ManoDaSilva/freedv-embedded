@@ -40,7 +40,7 @@ int main(int argc, char** argv)
     };
 
     ModemStatus idle;
-    idle.modeName = "RADEV1";
+    idle.modeName = "RADEV2";
     idle.ownCallsign = "ON6RF";
     auto fbIdle = render("1_rx_idle", idle);
 
@@ -149,6 +149,28 @@ int main(int argc, char** argv)
     CHECK(litPixels(v100, 2, 52, 124, 1) == 124);
     CHECK(litPixels(volumeFrame("v150", 150), 2, 52, 124, 1) == 124); // clamped
     for (const auto& f : {v0, v64, v100}) CHECK(litPixels(f, 0, 16, 128, 1) == 0);
+
+    // Long callsigns scroll one character at a time, with a pause at each end.
+    CHECK(scrollWindow("ON6RF", 8, 123456) == "ON6RF");
+    const std::string scrolled = "ON/G4ABC/P";             // 10 characters: 2 steps
+    CHECK(scrollWindow(scrolled, 8, 0) == "ON/G4ABC");
+    CHECK(scrollWindow(scrolled, 8, kScrollPauseMs - 1) == "ON/G4ABC");
+    CHECK(scrollWindow(scrolled, 8, kScrollPauseMs) == "ON/G4ABC");
+    CHECK(scrollWindow(scrolled, 8, kScrollPauseMs + kScrollStepMs) == "N/G4ABC/");
+    CHECK(scrollWindow(scrolled, 8, kScrollPauseMs + 2 * kScrollStepMs) == "/G4ABC/P");
+    CHECK(scrollWindow(scrolled, 8, 2 * kScrollPauseMs + 2 * kScrollStepMs - 1) == "/G4ABC/P"); // held at the end
+    const uint64_t cycle = 2 * kScrollPauseMs + 2 * kScrollStepMs;
+    CHECK(scrollWindow(scrolled, 8, cycle) == "ON/G4ABC");                              // and round again
+    // On screen: the header shows a different part as time passes, and the
+    // row at the colour change stays empty.
+    ModemStatus longRx = rx;
+    longRx.rxCallsign = scrolled;
+    Framebuffer a, b;
+    renderStatusScreen(longRx, a, 0);
+    renderStatusScreen(longRx, b, kScrollPauseMs + 2 * kScrollStepMs);
+    CHECK(litPixels(a, 34, 0, 94, 16) > 0 && litPixels(b, 34, 0, 94, 16) > 0);
+    CHECK(a.toPbm() != b.toPbm());
+    CHECK(litPixels(a, 0, 16, 128, 1) == 0 && litPixels(b, 0, 16, 128, 1) == 0);
 
     std::printf(failures == 0 ? "PASS\n" : "FAILED\n");
     return failures == 0 ? 0 : 1;

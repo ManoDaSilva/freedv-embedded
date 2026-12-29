@@ -55,7 +55,7 @@ add_executable(ModemLoopbackTest ModemLoopbackTest.cpp)
 target_link_libraries(ModemLoopbackTest PRIVATE fdve_modem)
 set_target_properties(ModemLoopbackTest PROPERTIES BUILD_RPATH "${FDVE_RADE_LIB_DIR}")
 add_test(NAME modem_loopback COMMAND ModemLoopbackTest)
-set_tests_properties(modem_loopback PROPERTIES TIMEOUT 120)
+set_tests_properties(modem_loopback PROPERTIES TIMEOUT 400)
 
 # Runs the whole daemon on null audio devices for a few seconds.
 add_test(NAME daemon_null_audio

@@ -56,6 +56,8 @@ int main()
         for (int i = 0; i < 40 && rig->frequencyHz() == 0; i++) std::this_thread::sleep_for(std::chrono::milliseconds(50));
         std::printf("dummy rig: frequency %lld Hz\n", rig->frequencyHz());
         CHECK(rig->frequencyHz() == 145000000);
+        // The dummy radio is in FM, which is neither sideband.
+        CHECK(rig->sideband() == IRig::Sideband::Unknown);
 
         // The PTT output of type "rig" keys through it.
         PttOutputConfig out;

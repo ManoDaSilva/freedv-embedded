@@ -57,6 +57,9 @@ int main(int argc, char** argv)
     {
         fdve::Config config = fdve::loadConfig(configPath);
         fdve::setLogLevel(config.logLevel);
+        if (config.modeMigrated)
+            FDVE_WARN("config: modem.mode \"RADEV1\" was removed in FreeDV 3.0; running RADEV2. "
+                      "Set mode = \"RADEV2\" in %s, or save once from the menu.", configPath.c_str());
         if (checkOnly)
         {
             std::printf("%s: OK\n", configPath.c_str());

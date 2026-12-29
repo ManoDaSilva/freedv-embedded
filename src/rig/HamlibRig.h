@@ -29,6 +29,7 @@ public:
     bool setPtt(bool transmit, int timeoutMs) override;
     bool connected() const override { return connected_.load(); }
     long long frequencyHz() const override { return frequency_.load(); }
+    Sideband sideband() const override { return sideband_.load(); }
 
 private:
     void run();
@@ -47,6 +48,7 @@ private:
 
     std::atomic<bool> connected_{false};
     std::atomic<long long> frequency_{0};
+    std::atomic<Sideband> sideband_{Sideband::Unknown};
     std::thread thread_;
 };
 

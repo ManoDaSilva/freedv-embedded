@@ -118,6 +118,17 @@ void readGpio(const toml::table& t, const std::string& path, GpioLine::Config& o
 
 } // namespace
 
+bool isCallsign(const std::string& text)
+{
+    if (text.empty() || static_cast<int>(text.size()) > kMaxCallsignLength) return false;
+    for (char c : text)
+    {
+        const bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '/';
+        if (!ok) return false;
+    }
+    return true;
+}
+
 bool isGridSquare(const std::string& text)
 {
     if (text.size() != 4 && text.size() != 6) return false;
@@ -177,8 +188,16 @@ Config parseConfig(std::string_view text)
     read(sw, "mode_switch", "action", config.modeSwitch.action);
     if (config.modeSwitch.action != "toggle" && config.modeSwitch.action != "level")
         fail("'mode_switch.action' must be \"toggle\" or \"level\"");
-    if (config.mode != "RADEV1") fail("'modem.mode' must be \"RADEV1\"");
-    if (config.callsign.size() > 8) fail("'modem.callsign' is limited to 8 characters");
+    if (config.mode == "RADEV1")
+    {
+        // Removed in FreeDV 3.0. Do not let an old file stop a headless box
+        // from starting: run V2, and say so.
+        config.mode = "RADEV2";
+        config.modeMigrated = true;
+    }
+    if (config.mode != "RADEV2") fail("'modem.mode' must be \"RADEV2\"");
+    if (!config.callsign.empty() && !isCallsign(config.callsign))
+        fail("'modem.callsign' must be up to 32 letters, digits and \"/\", such as ON6RF or ON/G4ABC/P");
 
     auto audio = section(root, "", "audio", {"period_ms", "prebuffer_ms", "radio", "headset"});
     readInt(audio, "audio", "period_ms", config.periodMs, 5, 100);

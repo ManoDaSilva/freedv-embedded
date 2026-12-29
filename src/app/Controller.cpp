@@ -217,6 +217,15 @@ private:
             else input_->showLevel(statusLevelFraction(snapshot));
             input_->showState(snapshot.state != ModemState::Receive, snapshot.sync);
 
+            // A callsign too long for the header scrolls: redraw at the
+            // scrolling pace, even if the refresh setting is slower.
+            const std::string& shown = snapshot.state != ModemState::Receive ? snapshot.ownCallsign : snapshot.rxCallsign;
+            if (!menu.active() && shown.size() > 8 && now >= nextScroll)
+            {
+                nextScroll = now + milliseconds(kScrollStepMs);
+                redraw = true;
+            }
+
             const bool tick = now >= nextRefresh;
             if (tick || redraw)
             {
@@ -227,7 +236,8 @@ private:
                 }
                 if (menu.active()) menu.render(frame);
                 else if (showVolume) renderVolumeScreen(volumePercent_, frame);
-                else renderStatusScreen(snapshot, frame);
+                else renderStatusScreen(snapshot, frame, static_cast<uint64_t>(
+                    std::chrono::duration_cast<milliseconds>(now.time_since_epoch()).count()));
                 display_->show(frame);
             }
         }
@@ -246,6 +256,7 @@ private:
     bool noticeShowing_ = false;     // user interface thread only
     bool noticeOpenedMenu_ = false;  // user interface thread only
     bool failing_ = false;
+    Clock::time_point nextScroll{}; // next step of a scrolling callsign
     int volumePercent_ = 0;
     Clock::time_point volumeShownUntil_{};
     Clock::time_point volumeSaveAt_{};
@@ -500,6 +511,13 @@ RunResult runController(const Config& config, const std::string& configPath, con
                 report.frequencyHz = rig->connected() ? static_cast<uint64_t>(std::max(0LL, rig->frequencyHz())) : 0;
             else
                 report.frequencyHz = static_cast<uint64_t>(config.reporting.frequencyHz);
+            if (config.reporting.frequencyFromRig && rig->connected())
+            {
+                const auto side = rig->sideband();
+                report.sideband = side == IRig::Sideband::Usb   ? IReportSink::Sideband::Usb
+                                  : side == IRig::Sideband::Lsb ? IReportSink::Sideband::Lsb
+                                                                : IReportSink::Sideband::Unknown;
+            }
             reporter->update(report);
             status.reporterStatus = reporter->status();
         }

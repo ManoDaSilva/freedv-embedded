@@ -17,7 +17,7 @@ struct ReporterSettings
     std::string gridSquare;
     std::string message;
     std::string software;  // name and version, for example "freedv-embedded 0.1.0"
-    std::string mode;      // "RADEV1"
+    std::string mode;      // "RADEV2"
     bool rxOnly = false;
     bool pskReporter = false;
 };

@@ -20,7 +20,7 @@ class Modem
 public:
     struct Params
     {
-        std::string mode = "RADEV1";
+        std::string mode = "RADEV2";
         int radioSampleRate = 48000;
         int headsetSampleRate = 48000;
         std::string callsign; // sent in the end-of-over frame, may be empty

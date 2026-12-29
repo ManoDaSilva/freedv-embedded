@@ -38,6 +38,11 @@ struct ReportingConfig
     bool pskReporter = false;
 };
 
+// A callsign the RADE V2 text channel can carry: 1 to 32 characters, letters,
+// digits and "/" (for prefixes and suffixes such as ON/G4ABC/P).
+bool isCallsign(const std::string& text);
+constexpr int kMaxCallsignLength = 32;
+
 // "JO20" or "JO20sv", in either case.
 bool isGridSquare(const std::string& text);
 
@@ -45,7 +50,10 @@ struct Config
 {
     LogLevel logLevel = LogLevel::Info;
 
-    std::string mode = "RADEV1";
+    std::string mode = "RADEV2";
+    // Set when the file still says "RADEV1", which FreeDV 3.0 removed. The
+    // program then runs RADE V2 and warns; saving from the menu fixes the file.
+    bool modeMigrated = false;
     std::string callsign;
     bool startAnalog = false; // mode at start-up
     ModeSwitchConfig modeSwitch;

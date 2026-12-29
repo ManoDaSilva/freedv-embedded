@@ -169,6 +169,7 @@ void HamlibRig::close()
     rig_close(handle(rig_));
     connected_.store(false);
     frequency_.store(0);
+    sideband_.store(Sideband::Unknown);
     FDVE_WARN("rig: connection lost, trying again every 3 seconds");
 }
 
@@ -242,6 +243,17 @@ void HamlibRig::run()
             const int rc = rig_get_freq(handle(rig_), RIG_VFO_CURR, &frequency);
             if (rc == RIG_OK) frequency_.store(static_cast<long long>(frequency + 0.5));
             else ok = false;
+
+            // The sideband. Data modes (USB-D on Icom and others) count as
+            // the same sideband. Any other mode reads as unknown.
+            rmode_t mode = RIG_MODE_NONE;
+            pbwidth_t width = 0;
+            if (ok && rig_get_mode(handle(rig_), RIG_VFO_CURR, &mode, &width) == RIG_OK)
+            {
+                if (mode == RIG_MODE_USB || mode == RIG_MODE_PKTUSB) sideband_.store(Sideband::Usb);
+                else if (mode == RIG_MODE_LSB || mode == RIG_MODE_PKTLSB) sideband_.store(Sideband::Lsb);
+                else sideband_.store(Sideband::Unknown);
+            }
             nextPoll = Clock::now() + milliseconds(config_.pollMs);
         }
         else if (Clock::now() >= nextPoll)

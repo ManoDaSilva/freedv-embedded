@@ -28,6 +28,7 @@ public:
     void frequency(uint64_t hz) override { add("freq " + std::to_string(hz)); }
     void transmit(const std::string& mode, bool tx) override { add("tx " + mode + (tx ? " on" : " off")); }
     void analog(bool inAnalog) override { add(inAnalog ? "analog on" : "analog off"); }
+    void sideband(Sideband s) override { add(s == Sideband::Usb ? "usb" : s == Sideband::Lsb ? "lsb" : "sideband ?"); }
     void received(const std::string& callsign, const std::string& mode, uint64_t hz, int snr, bool pskToo) override
     {
         add("rx '" + callsign + "' " + mode + " " + std::to_string(hz) + " " + std::to_string(snr) +
@@ -65,7 +66,7 @@ static bool same(const std::vector<std::string>& got, const std::vector<std::str
 static void testPolicy()
 {
     RecordingSink sink;
-    ReportPolicy policy(sink, "RADEV1");
+    ReportPolicy policy(sink, "RADEV2");
     const auto t0 = Clock::now();
     auto at = [&](int ms) { return t0 + milliseconds(ms); };
 
@@ -76,7 +77,7 @@ static void testPolicy()
 
     // First step: the current state, once.
     policy.step(in, at(0));
-    CHECK(same(sink.take(), {"analog off", "tx RADEV1 off", "freq 14236000"}));
+    CHECK(same(sink.take(), {"analog off", "tx RADEV2 off", "freq 14236000"}));
     policy.step(in, at(100));
     CHECK(sink.take().empty());
 
@@ -84,7 +85,7 @@ static void testPolicy()
     in.sync = true;
     in.snrDb = 7;
     for (int ms = 200; ms <= 2100; ms += 100) policy.step(in, at(ms));
-    CHECK(same(sink.take(), {"rx '' RADEV1 14236000 7", "rx '' RADEV1 14236000 7"}));
+    CHECK(same(sink.take(), {"rx '' RADEV2 14236000 7", "rx '' RADEV2 14236000 7"}));
 
     // A decoded callsign: reported once, to PSK Reporter too.
     in.rxCallsign = "VK5DGR";
@@ -92,20 +93,20 @@ static void testPolicy()
     in.snrDb = 9;
     policy.step(in, at(2200));
     policy.step(in, at(2300));
-    CHECK(same(sink.take(), {"rx 'VK5DGR' RADEV1 14236000 9 psk"}));
+    CHECK(same(sink.take(), {"rx 'VK5DGR' RADEV2 14236000 9 psk"}));
     // The same callsign again in a new over counts again.
     in.rxCallsignCount = 6;
     policy.step(in, at(2400));
-    CHECK(same(sink.take(), {"rx 'VK5DGR' RADEV1 14236000 9 psk"}));
+    CHECK(same(sink.take(), {"rx 'VK5DGR' RADEV2 14236000 9 psk"}));
 
     // Transmitting: reported on change; no receive reports meanwhile.
     in.sync = false;
     in.transmitting = true;
     for (int ms = 2500; ms <= 4500; ms += 100) policy.step(in, at(ms));
-    CHECK(same(sink.take(), {"tx RADEV1 on"}));
+    CHECK(same(sink.take(), {"tx RADEV2 on"}));
     in.transmitting = false;
     policy.step(in, at(4600));
-    CHECK(same(sink.take(), {"tx RADEV1 off"}));
+    CHECK(same(sink.take(), {"tx RADEV2 off"}));
 
     // Frequency: on change, at most once a second, so turning the dial does
     // not flood the server. The last value always gets through.
@@ -126,7 +127,7 @@ static void testPolicy()
     in.rxCallsign = "ON4AA";
     in.rxCallsignCount = 7;
     policy.step(in, at(7000));
-    CHECK(same(sink.take(), {"freq 0", "rx 'ON4AA' RADEV1 0 9"}));
+    CHECK(same(sink.take(), {"freq 0", "rx 'ON4AA' RADEV2 0 9"}));
 
     // Analog mode: reported on change, and no anonymous receive reports.
     in.analog = true;
@@ -134,13 +135,26 @@ static void testPolicy()
     for (int ms = 7100; ms <= 9000; ms += 100) policy.step(in, at(ms));
     CHECK(same(sink.take(), {"analog on"}));
 
+    // Sideband from the radio: sent when it becomes known or changes; a
+    // moment of "unknown" (radio offline) does not erase it.
+    in.sideband = IReportSink::Sideband::Usb;
+    policy.step(in, at(9010));
+    in.sideband = IReportSink::Sideband::Unknown;
+    policy.step(in, at(9020));
+    in.sideband = IReportSink::Sideband::Usb;
+    policy.step(in, at(9030));
+    CHECK(same(sink.take(), {"usb"}));
+    in.sideband = IReportSink::Sideband::Lsb;
+    policy.step(in, at(9040));
+    CHECK(same(sink.take(), {"lsb"}));
+
     // SNR is limited to what the protocol carries.
     in.analog = false;
     in.rxCallsign = "ZZ0ZZZ";
     in.rxCallsignCount = 8;
     in.snrDb = 500;
     policy.step(in, at(9100));
-    CHECK(same(sink.take(), {"analog off", "rx 'ZZ0ZZZ' RADEV1 0 127"}));
+    CHECK(same(sink.take(), {"analog off", "rx 'ZZ0ZZZ' RADEV2 0 127"}));
 }
 
 static void testReporterThread()
@@ -151,7 +165,7 @@ static void testReporterThread()
     settings.callsign = "ON6RF";
     settings.gridSquare = "JO20";
     settings.software = "freedv-embedded 0.1.0";
-    settings.mode = "RADEV1";
+    settings.mode = "RADEV2";
     {
         Reporter reporter(settings, std::move(owned));
         ReportInput in;
@@ -163,7 +177,7 @@ static void testReporterThread()
         std::this_thread::sleep_for(milliseconds(350));
         CHECK(reporter.status() == "connected");
         const auto got = sink->take();
-        CHECK(same(got, {"analog off", "tx RADEV1 off", "freq 7177000", "tx RADEV1 on"}));
+        CHECK(same(got, {"analog off", "tx RADEV2 off", "freq 7177000", "tx RADEV2 on"}));
     } // stops promptly
 }
 

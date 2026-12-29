@@ -12,7 +12,7 @@ struct ModemStatus
 {
     ModemState state = ModemState::Receive;
     bool analog = false;        // analog (pass-through) mode, modem bypassed
-    std::string modeName;       // digital mode name, for example "RADEV1"
+    std::string modeName;       // digital mode name, for example "RADEV2"
     bool sync = false;          // receiver is locked to a signal (digital only)
     int snrDb = 0;              // valid when sync is true
     float radioInDbfs = -99.0f; // AF level from the radio (peak, dBFS)

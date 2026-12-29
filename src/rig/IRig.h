@@ -23,6 +23,11 @@ public:
 
     virtual bool connected() const = 0;
     virtual long long frequencyHz() const = 0; // 0 while unknown
+
+    // The sideband the radio is on, read with the frequency. RADE V2 is
+    // always USB; this is for reporting, and to spot a radio left on LSB.
+    enum class Sideband { Unknown, Usb, Lsb };
+    virtual Sideband sideband() const { return Sideband::Unknown; }
 };
 
 struct RigConfig
@@ -35,7 +40,7 @@ struct RigConfig
     int baud = 0;              // 0 = the model's default
     std::string ptt = "cat";   // how Hamlib keys the radio: "cat", "rts" or "dtr"
     int civAddress = 0;        // Icom only; 0 = the model's default
-    int pollMs = 1000;         // how often the frequency is read
+    int pollMs = 1000;         // how often the frequency and sideband are read
 };
 
 // Checks a configuration without connecting to the radio: is Hamlib built

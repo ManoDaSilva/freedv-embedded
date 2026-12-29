@@ -25,7 +25,11 @@ int main()
     modem.start();
 
     // --- Transmit 4 seconds of a voice-like signal and capture the modem output.
-    std::vector<short> mic(4 * rate);
+    // RADE V2 sends the callsign as a slow stream during the whole over (one
+    // bit per modem frame, LDPC coded, repeated). 15 seconds leaves room for
+    // several repeats.
+    const int seconds = 15;
+    std::vector<short> mic(seconds * rate);
     for (size_t i = 0; i < mic.size(); i++)
     {
         double t = static_cast<double>(i) / rate;
@@ -42,7 +46,7 @@ int main()
     };
 
     modem.startTx();
-    auto deadline = Clock::now() + milliseconds(60000);
+    auto deadline = Clock::now() + milliseconds(180000);
     for (size_t pos = 0; pos + block <= mic.size() && Clock::now() < deadline;)
     {
         if (modem.writeMic(mic.data() + pos, block)) pos += block;
@@ -71,7 +75,7 @@ int main()
     onAir.resize(onAir.size() + 2 * rate, 0);
     bool sawSync = false;
     size_t speechSamples = 0;
-    deadline = Clock::now() + milliseconds(60000);
+    deadline = Clock::now() + milliseconds(180000);
     for (size_t pos = 0; pos + block <= onAir.size() && Clock::now() < deadline;)
     {
         if (modem.writeRadioIn(onAir.data() + pos, block)) pos += block;
@@ -88,7 +92,7 @@ int main()
                 sawSync, modem.snrDb(), static_cast<double>(speechSamples) / rate, callsign.c_str());
     modem.stop();
 
-    const bool ok = drained && peak > 1000 && sawSync && speechSamples > static_cast<size_t>(2 * rate) && callsign == "N0CALL";
+    const bool ok = drained && peak > 1000 && sawSync && speechSamples > static_cast<size_t>((seconds / 2) * rate) && callsign == "N0CALL";
     std::printf(ok ? "PASS\n" : "FAILED\n");
     return ok ? 0 : 1;
 }

@@ -27,7 +27,7 @@ int main()
 {
     // The shipped example must parse and hold the documented values.
     auto example = fdve::loadConfig(EXAMPLE_CONFIG);
-    CHECK(example.mode == "RADEV1");
+    CHECK(example.mode == "RADEV2" && !example.modeMigrated);
     CHECK(example.radio.captureDevice == "plughw:CARD=Device,DEV=0");
     CHECK(example.headset.playbackDevice == "plughw:CARD=Device_1,DEV=0");
     CHECK(example.pttInput.type == "gpio");
@@ -168,10 +168,20 @@ int main()
     CHECK(fdve::isGridSquare("JO20") && fdve::isGridSquare("jo20SV") && !fdve::isGridSquare("JO2") &&
           !fdve::isGridSquare("ZZ20") && !fdve::isGridSquare("JO20ZZ"));
 
+    // RADE V2 is the only mode. An old file saying RADEV1 still starts, as V2.
+    auto old = fdve::parseConfig(q("[modem]\nmode = \"RADEV1\"\n"));
+    CHECK(old.mode == "RADEV2" && old.modeMigrated);
+    CHECK(rejects(q("[modem]\nmode = \"700D\"\n").c_str(), "modem.mode"));
+    // Callsigns: up to 32 characters, with prefixes and suffixes.
+    CHECK(fdve::parseConfig(q("[modem]\ncallsign = \"ON/G4ABC/P\"\n")).callsign == "ON/G4ABC/P");
+    CHECK(fdve::parseConfig(q("[modem]\ncallsign = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ012345\"\n")).callsign.size() == 32);
+    CHECK(rejects(q("[modem]\ncallsign = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456\"\n").c_str(), "up to 32"));
+    CHECK(rejects(q("[modem]\ncallsign = \"ON6-RF\"\n").c_str(), "up to 32"));
+    CHECK(fdve::isCallsign("on6rf") && !fdve::isCallsign("") && !fdve::isCallsign("ON 6RF"));
+
     // Mistakes are errors, not silent defaults.
     CHECK(rejects("[modem]\nmod = \"RADEV1\"\n", "unknown key 'modem.mod'"));
     CHECK(rejects("[modme]\n", "unknown section 'modme'"));
-    CHECK(rejects("[modem]\nmode = \"700D\"\n", "modem.mode"));
     CHECK(rejects("[audio.radio]\nsample_rate = \"48000\"\n", "wrong type"));
     CHECK(rejects("[audio.radio]\nsample_rate = 10\n", "between"));
     CHECK(rejects("[ptt.input]\ntype = \"gpio\"\n", "'ptt.input.line' is required"));

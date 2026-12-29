@@ -7,8 +7,8 @@
 level = "info"         # "debug", "info", "warn" or "error"; also applies to the FreeDV backend
 
 [modem]
-mode = "RADEV1"        # only RADEV1 for now
-callsign = ""          # sent at the end of each over; empty = not sent
+mode = "RADEV2"        # RADE V2, as FreeDV 3.0. ("RADEV1" was removed in FreeDV 3.0.)
+callsign = ""          # sent throughout each over; up to 32 letters, digits and "/". Empty = not sent
 start_mode = "digital" # "digital" or "analog": the mode after start-up
 
 # Switches between digital and analog (transparent) mode. In analog mode the

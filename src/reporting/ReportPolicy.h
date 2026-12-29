@@ -15,6 +15,8 @@ public:
     virtual void frequency(uint64_t hz) = 0;                       // 0: unknown
     virtual void transmit(const std::string& mode, bool tx) = 0;
     virtual void analog(bool inAnalog) = 0;
+    enum class Sideband { Unknown, Usb, Lsb };
+    virtual void sideband(Sideband) {}
     // An empty callsign means "receiving a signal, callsign not decoded yet".
     // pskToo: also send it to PSK Reporter.
     virtual void received(const std::string& callsign, const std::string& mode, uint64_t hz, int snr,
@@ -33,6 +35,7 @@ struct ReportInput
     std::string rxCallsign;          // last callsign decoded
     unsigned rxCallsignCount = 0;    // goes up by one with every decode, also of the same callsign
     uint64_t frequencyHz = 0;        // 0: unknown (radio offline)
+    IReportSink::Sideband sideband = IReportSink::Sideband::Unknown; // from the radio, when known
 };
 
 // Decides what to report, and when. No threads, no network: given the
@@ -41,6 +44,7 @@ struct ReportInput
 //   - frequency: when it changes, at most once a second
 //   - transmit state: when it changes
 //   - analog mode: when it changes
+//   - sideband (USB or LSB, from the radio): when it changes to a known value
 //   - a decoded callsign: once per decode, to FreeDV Reporter, and to PSK
 //     Reporter when the frequency is known
 //   - receiving with sync: an anonymous receive report once a second, so the
@@ -58,6 +62,7 @@ private:
     bool first_ = true;
     bool transmitting_ = false;
     bool analog_ = false;
+    IReportSink::Sideband sideband_ = IReportSink::Sideband::Unknown;
     uint64_t sentFrequency_ = 0;
     std::chrono::steady_clock::time_point lastFrequency_{};
     std::chrono::steady_clock::time_point lastSync_{};

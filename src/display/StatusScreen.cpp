@@ -69,7 +69,18 @@ float statusLevelFraction(const ModemStatus& s)
     return levelFraction(s.state != ModemState::Receive ? s.micDbfs : s.radioInDbfs);
 }
 
-void renderStatusScreen(const ModemStatus& s, Framebuffer& fb)
+std::string scrollWindow(const std::string& text, size_t width, uint64_t timeMs)
+{
+    if (text.size() <= width) return text;
+    const uint64_t steps = text.size() - width;                       // positions after the first
+    const uint64_t cycle = 2 * kScrollPauseMs + steps * kScrollStepMs; // pause, scroll, pause
+    const uint64_t t = timeMs % cycle;
+    uint64_t start = 0;
+    if (t >= kScrollPauseMs) start = std::min<uint64_t>(steps, (t - kScrollPauseMs) / kScrollStepMs);
+    return text.substr(static_cast<size_t>(start), width);
+}
+
+void renderStatusScreen(const ModemStatus& s, Framebuffer& fb, uint64_t timeMs)
 {
     fb.clear();
     const bool transmitting = s.state != ModemState::Receive;
@@ -80,8 +91,8 @@ void renderStatusScreen(const ModemStatus& s, Framebuffer& fb)
     if (transmitting) fb.fillRect(0, 0, 27, kHeaderHeight);
     fb.text(2, 1, transmitting ? "TX" : "RX", 2, !transmitting);
 
-    std::string callsign = transmitting ? s.ownCallsign : s.rxCallsign;
-    if (callsign.size() > 8) callsign.resize(8);
+    // Eight characters fit next to RX/TX at this size; a longer callsign scrolls.
+    const std::string callsign = scrollWindow(transmitting ? s.ownCallsign : s.rxCallsign, 8, timeMs);
     fb.text(Framebuffer::Width - Framebuffer::textWidth(callsign, 2), 1, callsign, 2);
 
     // ---- Body (rows 17 to 63) -------------------------------------------------

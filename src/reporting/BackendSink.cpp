@@ -53,6 +53,13 @@ public:
     void transmit(const std::string& mode, bool tx) override { freedv_->transmit(mode, tx); }
     void analog(bool inAnalog) override { freedv_->inAnalogMode(inAnalog); }
 
+    void sideband(Sideband value) override
+    {
+        freedv_->sidebandChange(value == Sideband::Usb   ? IReporter::Sideband::USB
+                                : value == Sideband::Lsb ? IReporter::Sideband::LSB
+                                                         : IReporter::Sideband::UNKNOWN);
+    }
+
     void received(const std::string& callsign, const std::string& mode, uint64_t hz, int snr, bool pskToo) override
     {
         if (!callsign.empty()) FDVE_INFO("reporting: heard %s, SNR %d dB", callsign.c_str(), snr);

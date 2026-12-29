@@ -20,6 +20,8 @@ void ReportPolicy::step(const ReportInput& in, std::chrono::steady_clock::time_p
         sentFrequency_ = in.frequencyHz;
         lastFrequency_ = now;
         lastSync_ = now;
+        sideband_ = in.sideband;
+        if (in.sideband != IReportSink::Sideband::Unknown) sink_.sideband(in.sideband);
         return;
     }
 
@@ -28,6 +30,14 @@ void ReportPolicy::step(const ReportInput& in, std::chrono::steady_clock::time_p
         sink_.frequency(in.frequencyHz);
         sentFrequency_ = in.frequencyHz;
         lastFrequency_ = now;
+    }
+
+    // Only known values are sent: a radio that is offline for a moment, or
+    // in another mode, does not erase what was reported.
+    if (in.sideband != sideband_ && in.sideband != IReportSink::Sideband::Unknown)
+    {
+        sideband_ = in.sideband;
+        sink_.sideband(in.sideband);
     }
 
     if (in.analog != analog_)
